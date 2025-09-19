@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Builder</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body { overflow-x: hidden; }
+    .sidebar { height: 100vh; position: fixed; top: 0; left: 0; width: 220px; background: #343a40; padding-top: 20px; }
+    .sidebar a { display: block; color: #fff; padding: 10px; text-decoration: none; }
+    .sidebar a:hover { background: #495057; }
+    .content { margin-left: 240px; padding: 20px; }
+    .resume-preview { border: 1px solid #ccc; padding: 20px; margin-top: 20px; min-height: 500px; background: #fff; }
+    img.preview-photo { width:100px; height:100px; border-radius:50%; object-fit:cover; margin-bottom:10px; }
+
+    /* Template-specific styles */
+    .template2 { display:flex; }
+    .template2 aside { width:30%; background:#3d6a97; padding:15px; }
+    .template2 main { flex:1; padding:15px; }
+
+    .template3 header { text-align:center; margin-bottom:20px; }
+
+    .template4 { text-align:center; }
+    .template4 h2 { margin-top:15px; }
+
+    .template5 .banner { background:#3f6d9b; color:#fff; padding:20px; text-align:center; }
+  </style>
+</head>
+<body class="bg-light">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <a href="#" onclick="showStep('personal')">Personal</a>
+  <a href="#" onclick="showStep('skills')">Skills</a>
+  <a href="#" onclick="showStep('education')">Education</a>
+  <a href="#" onclick="showStep('experience')">Experience</a>
+  <a href="#" onclick="showStep('summary')">Summary</a>
+  <a href="#" onclick="showStep('preview')">Preview</a>
+</div>
+
+<!-- Content -->
+<div class="content">
+  <h1>Resume Builder</h1>
+  
+  <!-- Personal -->
+  <div id="step-personal" class="step">
+    <h3>Personal Information</h3>
+    <input class="form-control mb-2" id="name" placeholder="Full Name" oninput="renderPreview()">
+    <input class="form-control mb-2" id="title" placeholder="Job Title" oninput="renderPreview()">
+    <input class="form-control mb-2" id="email" placeholder="Email" oninput="renderPreview()">
+    <input class="form-control mb-2" id="phone" placeholder="Phone" oninput="renderPreview()">
+   <!-- Replace your current photo input with this -->
+<img id="uploadImg" src="placeholder.jpg" class="preview-photo" alt="Click to upload">
+<input type="file" id="photoUpload" accept="image/*" style="display:none;">
+
+  </div>
+
+  <!-- Skills -->
+  <div id="step-skills" class="step d-none">
+    <h3>Skills</h3>
+    <input class="form-control" id="skills" placeholder="HTML, CSS, JS" oninput="renderPreview()">
+  </div>
+
+  <!-- Education -->
+  <div id="step-education" class="step d-none">
+    <h3>Education</h3>
+    <div id="educationFields"></div>
+    <button class="btn btn-sm btn-primary mt-2" onclick="addEducation()">+ Add Education</button>
+  </div>
+
+  <!-- Experience -->
+  <div id="step-experience" class="step d-none">
+    <h3>Experience</h3>
+    <div id="experienceFields"></div>
+    <button class="btn btn-sm btn-primary mt-2" onclick="addExperience()">+ Add Experience</button>
+  </div>
+
+  <!-- Summary -->
+  <div id="step-summary" class="step d-none">
+    <h3>Professional Summary</h3>
+    <textarea class="form-control" id="summary" rows="4" oninput="renderPreview()"></textarea>
+  </div>
+
+  <!-- Preview -->
+  <div id="step-preview" class="step d-none">
+    <h3>Choose Template</h3>
+    <div class="mb-3">
+      <select id="templateSelect" class="form-select" onchange="renderPreview()">
+        <option value="t1">Template 1 - Classic</option>
+        <option value="t2">Template 2 - Sidebar</option>
+        <option value="t3">Template 3 - Two Column</option>
+        <option value="t4">Template 4 - Minimal</option>
+        <option value="t5">Template 5 - Creative</option>
+      </select>
+    </div>
+    <button class="btn btn-success mb-3" onclick="downloadPDF()">Download PDF</button>
+    <div id="resumePreview" class="resume-preview"></div>
+  </div>
+</div>
+
+<script>
+let profilePhoto = "";
+
+function showStep(step) {
+  document.querySelectorAll('.step').forEach(s => s.classList.add('d-none'));
+  document.getElementById('step-' + step).classList.remove('d-none');
+}
+
+document.getElementById('photoUpload').addEventListener('change', function(e){
+  const reader = new FileReader();
+  reader.onload = function(event){ 
+    profilePhoto = event.target.result; 
+    renderPreview(); 
+  }
+  reader.readAsDataURL(e.target.files[0]);
+});
+
+function addEducation(){
+  const div=document.createElement('div');
+  div.innerHTML=`<input class="form-control edu mb-2" placeholder="Degree, School, Year" oninput="renderPreview()">`;
+  document.getElementById('educationFields').appendChild(div);
+}
+
+function addExperience(){
+  const div=document.createElement('div');
+  div.innerHTML=`<input class="form-control exp mb-2" placeholder="Job, Company, Year" oninput="renderPreview()">`;
+  document.getElementById('experienceFields').appendChild(div);
+}
+
+function getData(){
+  return {
+    name: document.getElementById('name').value,
+    title: document.getElementById('title').value,
+    email: document.getElementById('email').value,
+    phone: document.getElementById('phone').value,
+    summary: document.getElementById('summary').value,
+    skills: document.getElementById('skills').value.split(',').map(s=>s.trim()).filter(Boolean),
+    education: [...document.querySelectorAll('.edu')].map(e=>e.value),
+    experience: [...document.querySelectorAll('.exp')].map(e=>e.value),
+    photo: profilePhoto
+  };
+}
+
+function renderPreview(){
+  const d=getData();
+  const t=document.getElementById('templateSelect').value;
+  let html='';
+
+  if(t==='t1'){
+    html=`<div>
+      <center>${d.photo?`<img src="${d.photo}" class="preview-photo">`:''}</center>
+      <h1>${d.name}</h1><h4>${d.title}</h4>
+      <p>${d.email} | ${d.phone}</p><hr>
+      <h2>Summary</h2><p>${d.summary}</p>
+      <h2>Skills</h2><ul>${d.skills.map(s=>`<li>${s}</li>`).join('')}</ul>
+      <h2>Education</h2>${d.education.map(e=>`<p>${e}</p>`).join('')}
+      <h2>Experience</h2>${d.experience.map(e=>`<p>${e}</p>`).join('')}
+    </div>`;
+  }
+
+  if(t==='t2'){
+    html=`<div class="template2">
+      <aside>
+        ${d.photo?`<img src="${d.photo}" class="preview-photo">`:''}
+        <h2>${d.name}</h2><p>${d.title}</p>
+        <p>${d.email}<br>${d.phone}</p>
+        <h3>Skills</h3><ul>${d.skills.map(s=>`<li>${s}</li>`).join('')}</ul>
+      </aside>
+      <main>
+        <h3>Summary</h3><p>${d.summary}</p>
+        <h3>Experience</h3>${d.experience.map(e=>`<p>${e}</p>`).join('')}
+        <h3>Education</h3>${d.education.map(e=>`<p>${e}</p>`).join('')}
+      </main>
+    </div>`;
+  }
+
+  if(t==='t3'){
+    html=`<div class="template3">
+      <header>
+        ${d.photo?`<img src="${d.photo}" class="preview-photo">`:''}
+        <h1>${d.name}</h1><p>${d.title}</p>
+        <p>${d.email}|${d.phone}</p>
+      </header>
+      <div class="row">
+        <div class="col-6">
+          <h3>Summary</h3><p>${d.summary}</p>
+          <h3>Experience</h3>${d.experience.map(e=>`<p>${e}</p>`).join('')}
+        </div>
+        <div class="col-6">
+          <h3>Skills</h3><ul>${d.skills.map(s=>`<li>${s}</li>`).join('')}</ul>
+          <h3>Education</h3>${d.education.map(e=>`<p>${e}</p>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if(t==='t4'){
+    html=`<div class="template4">
+      ${d.photo?`<img src="${d.photo}" class="preview-photo">`:''}
+      <h1>${d.name}</h1><p><i>${d.title}</i></p>
+      <p>${d.email} | ${d.phone}</p>
+      <h2>Profile</h2><p>${d.summary}</p>
+      <h2>Work Experience</h2>${d.experience.map(e=>`<p>${e}</p>`).join('')}
+      <h2>Education</h2>${d.education.map(e=>`<p>${e}</p>`).join('')}
+      <h2>Skills</h2><p>${d.skills.join(', ')}</p>
+    </div>`;
+  }
+
+  if(t==='t5'){
+    html=`<div class="template5">
+      <div class="banner">
+        ${d.photo?`<img src="${d.photo}" class="preview-photo">`:''}
+        <h1>${d.name}</h1><h3>${d.title}</h3>
+        <p>${d.email} | ${d.phone}</p>
+      </div>
+      <div style="padding:20px">
+        <h2>About Me</h2><p>${d.summary}</p>
+        <h2>Skills</h2><p>${d.skills.join(', ')}</p>
+        <h2>Experience</h2>${d.experience.map(e=>`<p>${e}</p>`).join('')}
+        <h2>Education</h2>${d.education.map(e=>`<p>${e}</p>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('resumePreview').innerHTML=html;
+}
+
+function downloadPDF(){
+  var element = document.getElementById('resumePreview');
+  html2pdf().from(element).save('resume.pdf');
+}
+const photoInput = document.getElementById('photoUpload');
+const uploadImg = document.getElementById('uploadImg');
+
+uploadImg.addEventListener('click', () => photoInput.click());
+
+photoInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      profilePhoto = event.target.result;
+      uploadImg.src = profilePhoto; // update image
+      renderPreview();
+    }
+    reader.readAsDataURL(e.target.files[0]);
+  }
+});
+
+</script>
+</body>
+</html>
